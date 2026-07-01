@@ -1,0 +1,68 @@
+// Keep this allowlist in sync with src/config/adminAccess.js.
+// If the two files diverge, admin login and Firestore authorization will disagree.
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email in [
+          "gallerykuns@gmail.com",
+          "sylove887@gmail.com"
+        ];
+    }
+
+    function isValidResponseCreate() {
+      return request.resource.data.keys().hasAll([
+          "q1ArtworkId",
+          "q2ArtworkId",
+          "q3ArtworkId",
+          "clientId",
+          "createdAt"
+        ])
+        && request.resource.data.q1ArtworkId is string
+        && request.resource.data.q2ArtworkId is string
+        && request.resource.data.q3ArtworkId is string
+        && request.resource.data.clientId is string
+        && request.resource.data.createdAt is timestamp
+        && (!("reason" in request.resource.data) || request.resource.data.reason is string)
+        && (!("updatedAt" in request.resource.data) || request.resource.data.updatedAt is timestamp)
+        && (!("userAgent" in request.resource.data) || request.resource.data.userAgent is string)
+        && (!("isInvalidated" in request.resource.data) || request.resource.data.isInvalidated is bool)
+        && (!("invalidatedAt" in request.resource.data) || request.resource.data.invalidatedAt == null || request.resource.data.invalidatedAt is timestamp)
+        && (!("invalidatedReason" in request.resource.data) || request.resource.data.invalidatedReason is string);
+    }
+
+    function isValidResponseAdminUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "isInvalidated",
+          "invalidatedAt",
+          "invalidatedReason",
+          "updatedAt"
+        ])
+        && (!("isInvalidated" in request.resource.data) || request.resource.data.isInvalidated is bool)
+        && (!("invalidatedAt" in request.resource.data) || request.resource.data.invalidatedAt == null || request.resource.data.invalidatedAt is timestamp)
+        && (!("invalidatedReason" in request.resource.data) || request.resource.data.invalidatedReason is string)
+        && (!("updatedAt" in request.resource.data) || request.resource.data.updatedAt is timestamp);
+    }
+
+    match /openCallEvents/{eventId} {
+      allow read: if true;
+      allow create, update: if isAdmin();
+      allow delete: if false;
+    }
+
+    match /openCallEvents/{eventId}/artworks/{artworkId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /openCallEvents/{eventId}/responses/{responseId} {
+      allow create: if isValidResponseCreate();
+      allow read: if isAdmin();
+      allow update: if isAdmin() && isValidResponseAdminUpdate();
+      allow delete: if false;
+    }
+  }
+}
