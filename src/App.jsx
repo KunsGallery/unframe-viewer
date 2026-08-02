@@ -5,6 +5,10 @@ import OpenCallEventEditModal from './components/open-call/admin/OpenCallEventEd
 import OpenCallAfterimageAdmin from './views/open-call/OpenCallAfterimageAdmin';
 import OpenCallAfterimagePage from './views/open-call/OpenCallAfterimagePage';
 import OpenCallAdminHome from './views/open-call/OpenCallAdminHome';
+import LiveParticipantPage from './views/live-session/LiveParticipantPage';
+import LiveScreenPage from './views/live-session/LiveScreenPage';
+import LiveSessionAdmin from './views/live-session/LiveSessionAdmin';
+import LiveSessionAdminHome from './views/live-session/LiveSessionAdminHome';
 import { isFirebaseConfigured } from './lib/firebase';
 import {
   archiveOpenCallEvent,
@@ -35,6 +39,11 @@ import {
   OPEN_CALL_EVENTS,
   sortOpenCallEvents,
 } from './config/openCallEvents';
+import {
+  getLiveSessionJoinPath,
+  getLiveSessionScreenPath,
+  normalizeLiveSessionCode,
+} from './features/live-session/liveSessionModel';
 
 function normalizePathname(pathname) {
   const withoutQuery = (pathname ?? '').split('?')[0].split('#')[0];
@@ -49,6 +58,34 @@ function resolveRoute(pathname, openCallEvents = OPEN_CALL_EVENTS, openCallEvent
   const fallbackDefaultOpenCall = openCallEventsSource === 'firestore' ? null : getDefaultOpenCall();
   const defaultOpenCall = getDefaultOpenCall(openCallEvents) ?? fallbackDefaultOpenCall;
   const defaultSlug = defaultOpenCall?.slug ?? DEFAULT_OPEN_CALL_SLUG;
+
+  if (segments[0] === 'join' && segments.length === 2) {
+    return {
+      scope: 'live-participant',
+      code: normalizeLiveSessionCode(segments[1]),
+    };
+  }
+
+  if (segments[0] === 'screen' && segments.length === 2) {
+    return {
+      scope: 'live-screen',
+      code: normalizeLiveSessionCode(segments[1]),
+    };
+  }
+
+  if (normalized === '/admin/live') {
+    return {
+      scope: 'live-admin-home',
+      code: '',
+    };
+  }
+
+  if (segments[0] === 'admin' && segments[1] === 'live' && segments.length === 3) {
+    return {
+      scope: 'live-admin-detail',
+      code: normalizeLiveSessionCode(segments[2]),
+    };
+  }
 
   if (normalized === '/') {
     return {
@@ -232,7 +269,13 @@ export default function App() {
         }),
     [artworks],
   );
-  const isAdminRoute = route.scope === 'admin-home' || route.scope === 'admin-detail';
+  const isLiveRoute = route.scope.startsWith('live-');
+  const isAdminRoute =
+    route.scope === 'admin-home' ||
+    route.scope === 'admin-detail' ||
+    route.scope === 'live-admin-home' ||
+    route.scope === 'live-admin-detail' ||
+    route.scope === 'live-screen';
 
   useEffect(() => {
     let cancelled = false;
@@ -323,7 +366,7 @@ export default function App() {
     let cancelled = false;
 
     const loadPublicArtworks = async () => {
-      if (!openCallEventsReady || route.scope === 'admin-home' || route.scope === 'public-not-found') {
+      if (!openCallEventsReady || route.scope === 'admin-home' || route.scope === 'public-not-found' || isLiveRoute) {
         setArtworks([]);
         setArtworksLoading(false);
         setPublicDataError(null);
@@ -401,7 +444,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [activeEventId, activeOpenCall?.isPublished, openCallEventsReady, route.scope]);
+  }, [activeEventId, activeOpenCall?.isPublished, isLiveRoute, openCallEventsReady, route.scope]);
 
   useEffect(() => {
     let cancelled = false;
@@ -745,8 +788,25 @@ export default function App() {
     setEditingOpenCall(null);
   };
 
-  const dataLoading = openCallEventsLoading || artworksLoading;
+  const dataLoading = isLiveRoute ? false : openCallEventsLoading || artworksLoading;
   const dataError = route.scope === 'admin-detail' ? adminDataError : publicDataError;
+
+  if (route.scope === 'live-participant') {
+    return <LiveParticipantPage code={route.code} />;
+  }
+
+  if (route.scope === 'live-screen') {
+    return (
+      <AdminGate
+        firebaseConfigured={isFirebaseConfigured}
+        onBackToPreview={() => navigate(getLiveSessionJoinPath(route.code))}
+        backLabel="참여 화면으로 이동"
+        onAuthStatusChange={setAdminAuthState}
+      >
+        <LiveScreenPage code={route.code} />
+      </AdminGate>
+    );
+  }
 
   return (
     <div className="app-shell">
@@ -754,10 +814,12 @@ export default function App() {
         <button
           type="button"
           className="brand-mark"
-          onClick={() => navigate(getOpenCallViewerPath(defaultOpenCall?.slug ?? DEFAULT_OPEN_CALL_SLUG))}
+          onClick={() =>
+            navigate(isLiveRoute ? '/admin/live' : getOpenCallViewerPath(defaultOpenCall?.slug ?? DEFAULT_OPEN_CALL_SLUG))
+          }
         >
           <span className="english-serif">UNFRAME</span>
-          <span>{defaultOpenCall?.label ?? 'OPEN CALL 01'}</span>
+          <span>{isLiveRoute ? 'LIVE SESSION' : defaultOpenCall?.label ?? 'OPEN CALL 01'}</span>
         </button>
 
         {isAdminRoute ? (
@@ -771,14 +833,20 @@ export default function App() {
             </button>
             <button
               type="button"
-              className={`topnav__item ${route.scope === 'admin-detail' ? 'is-active' : ''}`}
-              onClick={() => navigate(getOpenCallAdminPath(activeSlug))}
+              className={`topnav__item ${route.scope === 'live-admin-home' || route.scope === 'live-admin-detail' ? 'is-active' : ''}`}
+              onClick={() => navigate('/admin/live')}
             >
-              DETAIL
+              LIVE
             </button>
-            <button type="button" className="topnav__item" onClick={() => navigate(getOpenCallViewerPath(activeSlug))}>
-              PREVIEW
-            </button>
+            {route.scope === 'admin-detail' ? (
+              <button type="button" className="topnav__item is-active" onClick={() => navigate(getOpenCallAdminPath(activeSlug))}>DETAIL</button>
+            ) : null}
+            {route.scope === 'admin-detail' ? (
+              <button type="button" className="topnav__item" onClick={() => navigate(getOpenCallViewerPath(activeSlug))}>PREVIEW</button>
+            ) : null}
+            {route.scope === 'live-admin-detail' ? (
+              <button type="button" className="topnav__item" onClick={() => navigate(getLiveSessionScreenPath(route.code))}>SCREEN</button>
+            ) : null}
           </nav>
         ) : (
           <nav className="topnav" aria-label="페이지 전환">
@@ -801,7 +869,16 @@ export default function App() {
         ) : isAdminRoute ? (
           <AdminGate
             firebaseConfigured={isFirebaseConfigured}
-            onBackToPreview={() => navigate(getOpenCallViewerPath(activeSlug))}
+            onBackToPreview={() =>
+              navigate(
+                route.scope === 'live-admin-detail'
+                  ? getLiveSessionJoinPath(route.code)
+                  : route.scope === 'live-admin-home'
+                    ? '/admin'
+                    : getOpenCallViewerPath(activeSlug),
+              )
+            }
+            backLabel={route.scope === 'live-admin-detail' ? '참여 화면으로 이동' : route.scope === 'live-admin-home' ? '오픈콜 관리로 이동' : '프리뷰로 이동'}
             onAuthStatusChange={setAdminAuthState}
           >
             {({ currentUserLabel, onLogout }) =>
@@ -813,6 +890,18 @@ export default function App() {
                   onEditOpenCall={handleOpenCallEditOpen}
                   onArchiveOpenCall={handleOpenCallArchived}
                   onRestoreOpenCall={handleOpenCallRestored}
+                  notify={notify}
+                />
+              ) : route.scope === 'live-admin-home' ? (
+                <LiveSessionAdminHome
+                  openCalls={openCallEvents}
+                  onNavigate={navigate}
+                  notify={notify}
+                />
+              ) : route.scope === 'live-admin-detail' ? (
+                <LiveSessionAdmin
+                  code={route.code}
+                  onNavigate={navigate}
                   notify={notify}
                 />
               ) : (
@@ -857,9 +946,11 @@ export default function App() {
 
       <footer className="site-footer">
         <p>
-          {`${defaultOpenCall?.label ?? 'UNFRAME OPEN CALL 01'} ${defaultOpenCall ? `《${defaultOpenCall.title}》` : ''} / ${
-            isAdminRoute ? 'Admin Hub' : route.scope === 'public-not-found' ? 'Preview Not Found' : 'Preview Archive'
-          }`}
+          {isLiveRoute
+            ? `UNFRAME LIVE${route.code ? ` · ${route.code}` : ''} / Admin Hub`
+            : `${defaultOpenCall?.label ?? 'UNFRAME OPEN CALL 01'} ${defaultOpenCall ? `《${defaultOpenCall.title}》` : ''} / ${
+                isAdminRoute ? 'Admin Hub' : route.scope === 'public-not-found' ? 'Preview Not Found' : 'Preview Archive'
+              }`}
         </p>
       </footer>
 
