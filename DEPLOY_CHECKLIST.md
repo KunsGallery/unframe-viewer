@@ -19,6 +19,9 @@
 - [ ] `VITE_ADMIN_PREVIEW_PASSWORD` deprecated 확인
 - [ ] 공개 URL 구조 확인: `/{slug}`
 - [ ] 관리자 URL 확인: `/admin`, `/admin/{slug}`
+- [ ] 라이브 관리자 URL 확인: `/admin/live`, `/admin/live/{code}`
+- [ ] 참여자 URL 확인: `/join/{code}`
+- [ ] 공용 스크린 URL 확인: `/screen/{code}`
 - [ ] legacy URL 확인: `/open-call/afterimage`, `/admin/open-call-preview`
 - [ ] Netlify SPA redirect 확인: `public/_redirects`의 `/* /index.html 200`
 - [ ] ImgBB API key 준비
@@ -28,6 +31,10 @@
 - [ ] Firestore Rules에서 관리자 `artworks` create/update/delete 권한 확인
 - [ ] 관람자 `artworks` read / `responses` create 권한 확인
 - [ ] 관람자 `responses` read/update/delete 차단 확인
+- [ ] 라이브 참여자의 session/activity read 권한 확인
+- [ ] 라이브 participant/response create 권한 확인
+- [ ] 라이브 responses/participants 비관리자 read 차단 확인
+- [ ] 동일 participant/activity 응답 중복 생성 차단 확인
 - [ ] ImgBB 업로드 후 `image`/`thumbnailImage` 업데이트 테스트
 - [ ] 새 작품 등록 테스트
 - [ ] 공개 프리뷰에서 업데이트된 이미지 확인
@@ -58,6 +65,9 @@
 - [ ] 관리자 화면에서 responses 집계 확인
 - [ ] CSV 다운로드 확인
 - [ ] 모바일 390px 확인
+- [ ] 공용 스크린 1920x1080 확인
+- [ ] 로비 → 질문 시작 → 응답 마감 → 결과 공개 → 종료 흐름 확인
+- [ ] 짧은 답변/Q&A 승인 전 비노출 및 승인 후 노출 확인
 - [ ] 공개 페이지에서 mock fallback 없이 Firestore artworks만 노출되는지 확인
 - [ ] FIRESTORE_RULES_DEPLOY_GUIDE.md 확인
 - [ ] FINAL_QA_CHECKLIST.md 확인

@@ -6,7 +6,7 @@ import { isAdminEmail } from '../../config/adminAccess';
 const UNAUTHORIZED_MESSAGE = '이 Google 계정은 관리자 권한이 없습니다.';
 const CONFIG_MISSING_MESSAGE = 'Firebase 설정이 완료되지 않았습니다. 운영 환경변수를 확인해주세요.';
 
-export default function AdminGate({ firebaseConfigured, onBackToPreview, onAuthStatusChange, children }) {
+export default function AdminGate({ firebaseConfigured, onBackToPreview, backLabel = '프리뷰로 이동', onAuthStatusChange, children }) {
   const [currentUser, setCurrentUser] = useState(null);
   const [status, setStatus] = useState(firebaseConfigured ? 'checking' : 'unavailable');
   const [message, setMessage] = useState('');
@@ -138,8 +138,7 @@ export default function AdminGate({ firebaseConfigured, onBackToPreview, onAuthS
         <h1 className="admin-gate__title serif-title">UNFRAME Admin</h1>
         <p className="admin-gate__lede">Google 계정으로 로그인해주세요.</p>
         <p className="admin-gate__note">
-          // NOTE: This email allowlist is a client-side UI gate only.
-          // Firestore Rules must enforce actual response read permissions in production.
+          관리자 기능과 응답 데이터는 Google 로그인과 Firestore 보안 규칙으로 보호됩니다.
         </p>
       </div>
 
@@ -156,7 +155,7 @@ export default function AdminGate({ firebaseConfigured, onBackToPreview, onAuthS
             <p className="admin-gate__session-value">{currentUser.email || currentUser.displayName || currentUser.uid || ''}</p>
             <div className="admin-gate__actions">
               <button type="button" className="secondary-button" onClick={onBackToPreview}>
-                프리뷰로 이동
+                {backLabel}
               </button>
               <button type="button" className="primary-button" onClick={handleLogout}>
                 로그아웃
@@ -167,7 +166,7 @@ export default function AdminGate({ firebaseConfigured, onBackToPreview, onAuthS
           <>
             <div className="admin-gate__actions">
               <button type="button" className="secondary-button" onClick={onBackToPreview}>
-                프리뷰로 이동
+                {backLabel}
               </button>
               {!firebaseConfigured || !auth ? null : (
                 <button type="button" className="primary-button" onClick={handleGoogleLogin} disabled={isSigningIn}>

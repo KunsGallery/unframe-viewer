@@ -47,6 +47,102 @@ service cloud.firestore {
         && (!("updatedAt" in request.resource.data) || request.resource.data.updatedAt is timestamp);
     }
 
+    function isValidLiveParticipant(participantId) {
+      return request.resource.data.keys().hasAll([
+          "participantId",
+          "nickname",
+          "joinedAt",
+          "lastSeen"
+        ])
+        && request.resource.data.keys().hasOnly([
+          "participantId",
+          "nickname",
+          "joinedAt",
+          "lastSeen"
+        ])
+        && request.resource.data.participantId == participantId
+        && request.resource.data.participantId is string
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.size() <= 24
+        && request.resource.data.joinedAt is timestamp
+        && request.resource.data.lastSeen is timestamp;
+    }
+
+    function isValidLiveResponseCreate(sessionCode, responseId) {
+      let activityId = request.resource.data.activityId;
+      let participantId = request.resource.data.participantId;
+      let activity = get(/databases/$(database)/documents/liveSessions/$(sessionCode)/activities/$(activityId)).data;
+      let session = get(/databases/$(database)/documents/liveSessions/$(sessionCode)).data;
+
+      return request.resource.data.keys().hasAll([
+          "activityId",
+          "participantId",
+          "nickname",
+          "type",
+          "choiceIndex",
+          "text",
+          "moderationStatus",
+          "isHidden",
+          "createdAt",
+          "updatedAt"
+        ])
+        && request.resource.data.keys().hasOnly([
+          "activityId",
+          "participantId",
+          "nickname",
+          "type",
+          "choiceIndex",
+          "text",
+          "moderationStatus",
+          "isHidden",
+          "createdAt",
+          "updatedAt"
+        ])
+        && responseId == participantId + "_" + activityId
+        && activityId is string
+        && participantId is string
+        && exists(/databases/$(database)/documents/liveSessions/$(sessionCode)/participants/$(participantId))
+        && session.status == "live"
+        && session.currentActivityId == activityId
+        && activity.status == "open"
+        && activity.type == request.resource.data.type
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.size() <= 24
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 500
+        && request.resource.data.isHidden == false
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && (
+          (
+            activity.type == "single-choice"
+            && request.resource.data.choiceIndex is int
+            && request.resource.data.choiceIndex >= 0
+            && request.resource.data.choiceIndex < activity.options.size()
+            && request.resource.data.text == ""
+            && request.resource.data.moderationStatus == "approved"
+          )
+          ||
+          (
+            activity.type in ["short-text", "qna"]
+            && request.resource.data.choiceIndex == null
+            && request.resource.data.text.size() > 0
+            && request.resource.data.moderationStatus == "pending"
+          )
+        );
+    }
+
+    function isValidLiveResponseAdminUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "moderationStatus",
+          "isHidden",
+          "updatedAt"
+        ])
+        && request.resource.data.moderationStatus in ["pending", "approved"]
+        && request.resource.data.isHidden is bool
+        && request.resource.data.updatedAt is timestamp;
+    }
+
     match /openCallEvents/{eventId} {
       allow read: if true;
       allow create, update: if isAdmin();
@@ -62,6 +158,37 @@ service cloud.firestore {
       allow create: if isValidResponseCreate();
       allow read: if isAdmin();
       allow update: if isAdmin() && isValidResponseAdminUpdate();
+      allow delete: if false;
+    }
+
+    match /liveSessions/{sessionCode} {
+      allow get: if true;
+      allow list, create, update: if isAdmin();
+      allow delete: if false;
+    }
+
+    match /liveSessions/{sessionCode}/activities/{activityId} {
+      allow read: if true;
+      allow create, update: if isAdmin();
+      allow delete: if false;
+    }
+
+    match /liveSessions/{sessionCode}/participants/{participantId} {
+      allow create: if isValidLiveParticipant(participantId);
+      allow update: if isValidLiveParticipant(participantId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "nickname",
+          "joinedAt",
+          "lastSeen"
+        ]);
+      allow read: if isAdmin();
+      allow delete: if false;
+    }
+
+    match /liveSessions/{sessionCode}/responses/{responseId} {
+      allow create: if isValidLiveResponseCreate(sessionCode, responseId);
+      allow read: if isAdmin();
+      allow update: if isAdmin() && isValidLiveResponseAdminUpdate();
       allow delete: if false;
     }
   }
